@@ -13,6 +13,7 @@ interface Commande {
   quantite: number;
   prix_total: Amount;
   statut: string;
+  date_paiement?: string | null;
   details: string | null;
   code_promo: string | null;
   status_code_promo: string | null;
@@ -34,7 +35,7 @@ function normalize(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
 }
 // Le backend fourni utilise datetime.utcnow() pour les dates sans fuseau.
-function formatDate(value: string | null): string {
+function formatDate(value: string | null | undefined): string {
   if (!value || value === "None") return "Non renseignée";
   let iso = value.trim().replace(" ", "T").replace(/(\.\d{3})\d+/, "$1");
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(iso)) iso += "Z";
@@ -132,7 +133,19 @@ export default function ReadSingleOrder() {
       {loading ? <div className="rso-state" role="status"><RefreshCw className="rso-spin" size={30} /><h2>Chargement de la commande…</h2></div>
         : error ? <div className="rso-state" role="alert"><AlertTriangle size={38} /><h2>Commande indisponible</h2><p>{error}</p>{commandeId && <button type="button" className="rso-button" onClick={() => setReload((n) => n + 1)}>Réessayer</button>}</div>
         : commande && <>
-          <section className="rso-overview"><div><span className="rso-eyebrow">DOSSIER DE COMMANDE</span><h2>#{commande.commande_id}</h2></div><span className="rso-badge" style={{ color: status.color, background: status.background }}><span className="rso-dot" />{status.label}</span></section>
+          <section className="rso-overview" aria-label="Résumé de la commande">
+            <div><span className="rso-eyebrow">DOSSIER DE COMMANDE</span><h2>#{commande.commande_id}</h2></div>
+            <dl className="rso-summary">
+              <div className="rso-summary-item">
+                <dt>Statut de la commande</dt>
+                <dd><span className="rso-badge" style={{ color: status.color, background: status.background }}><span className="rso-dot" />{status.label}</span></dd>
+              </div>
+              <div className="rso-summary-item">
+                <dt><CalendarDays size={15} aria-hidden="true" />Date de paiement</dt>
+                <dd className="rso-payment-date">{formatDate(commande.payment_date)}</dd>
+              </div>
+            </dl>
+          </section>
           <div className="rso-grid">
             <section className="rso-card">
               <h3><Package size={19} />Produit commandé</h3>
@@ -168,6 +181,8 @@ const styles = `
 .rso-header{background:white;border-bottom:1px solid #E7EBEE;padding:18px 32px;display:flex;justify-content:space-between;align-items:center;gap:16px}.rso-heading{display:flex;align-items:center;gap:13px;min-width:0}.rso-header h1{font-size:21px;margin:0;font-weight:750}.rso-header p{font-size:13px;color:#6b7280;margin:5px 0 0}
 .rso-icon-button,.rso-header-icon{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0}.rso-icon-button{background:#fff;border:1px solid #e2e6e9;color:#4b5563}.rso-header-icon{color:#00A4A6;background:#EAF9F9}.rso-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid #dce6e8;border-radius:10px;background:#fff;color:#087b7d;padding:10px 15px;font-size:13px;font-weight:650;flex-shrink:0}.rso-button:hover,.rso-icon-button:hover{background:#ecfafa;border-color:#00A4A6}
 .rso-main{max-width:1240px;margin:auto;padding:28px 32px 56px}.rso-overview{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:24px}.rso-eyebrow{font-size:11px;color:#788392;font-weight:750;letter-spacing:1.3px}.rso-overview h2{font-size:24px;margin:8px 0 0;overflow-wrap:anywhere}.rso-badge{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border-radius:99px;font-weight:700;font-size:13px;flex-shrink:0}.rso-dot{height:7px;width:7px;border-radius:50%;background:currentColor}
+.rso-summary{display:flex;align-items:center;flex-wrap:wrap;gap:18px 28px;margin:0;padding:16px 20px;background:#fff;border:1px solid #e7ebee;border-radius:14px;max-width:100%}.rso-summary-item{min-width:0}.rso-summary dt{display:flex;align-items:center;gap:6px;font-size:12px;color:#6b7280;margin-bottom:8px}.rso-summary dd{margin:0}.rso-summary .rso-payment-date{font-size:14px;font-weight:650;color:#1f2937;line-height:1.5;overflow-wrap:anywhere}.rso-overview{flex-wrap:wrap}.rso-badge{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:560px){.rso-summary{width:100%;align-items:flex-start;flex-direction:column;padding:16px;gap:16px}.rso-summary-item{width:100%}}
 .rso-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px}.rso-card{background:#fff;border:1px solid #e7ebee;border-radius:16px;box-shadow:0 3px 16px #142d3b04;min-width:0;overflow:hidden}.rso-card h3{display:flex;align-items:center;gap:10px;margin:0;padding:20px 22px;border-bottom:1px solid #eff2f4;font-size:15px}.rso-card h3 svg{color:#00A4A6;flex-shrink:0}
 .rso-product-body{padding:22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}.rso-main-image{aspect-ratio:1;background:#f8fafb;border:1px solid #edf0f2;border-radius:12px;overflow:hidden}.rso-main-image img,.rso-thumbnails img{width:100%;height:100%;object-fit:contain;display:block}.rso-placeholder{height:100%;min-height:60px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#8793a2;font-size:12px;text-align:center}.rso-thumbnails{display:flex;gap:8px;margin-top:10px;overflow-x:auto;padding:4px}.rso-thumbnails button{padding:3px;width:52px;height:52px;flex-shrink:0;border:1px solid #e5e7eb;border-radius:8px;background:white;overflow:hidden}.rso-thumbnails .rso-selected{border:2px solid #00A4A6}.rso-thumbnails .rso-placeholder span{display:none}.rso-thumbnails .rso-placeholder{min-height:0}.rso-thumbnails svg{width:20px;height:20px}
 .rso-product-info h2{font-size:21px;line-height:1.4;margin:8px 0 16px;overflow-wrap:anywhere}.rso-facts{margin:0}.rso-facts>div{padding:12px 0;border-bottom:1px solid #f0f2f5}.rso-facts>div:last-child{border-bottom:0}.rso-facts dt{font-size:12px;color:#788392;margin-bottom:6px}.rso-facts dd{margin:0;font-size:14px;font-weight:600;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}.rso-facts .rso-price{font-size:22px;color:#008c8e}.rso-padded{padding:8px 22px 18px}.rso-details{margin:0;padding:22px;font-size:14px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}.rso-note{font-size:12px;color:#788392;line-height:1.6;margin:0;padding:0 22px 20px}

@@ -350,6 +350,13 @@ def GetSingleCommande():
                 "message": "commande_id est obligatoire"
             }, 400
         single_commande = Commande.query.filter_by(commande_id=commande_id).first()
+        single_webhook = Webhook.query.filter_by(reference=commande_id).first()
+        if not single_webhook:
+            return {
+                "status": "error",
+                "message": "Webhook introuvable"
+            }, 404
+            
         if not single_commande:
             return {
                 "status": "error",
@@ -387,6 +394,7 @@ def GetSingleCommande():
                 "cout_envoie_aérienne": single_commande.cout_envoie_aérienne,
                 "temps_envoie_aérienne": single_commande.temps_envoie_aérienne,
                 "view": single_commande.view,
+                "payment_date": str(single_webhook.executed_at),
                 "created_date": str(single_commande.created_date),
                 "updated_date": str(single_commande.updated_date),
             }
