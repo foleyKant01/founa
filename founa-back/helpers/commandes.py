@@ -452,31 +452,122 @@ def GetSingleCommandeForSuccessPage():
 def UpdateCommande():
     try:
         data = request.json or {}
-        commande_id = data.get("commande_id") 
-        statut = data.get("statut")
-        details = data.get("details")
-        customer_review = data.get("customer_review")
 
-        cout_envoie_maritime = data.get("cout_envoie_maritime", 0)
-        temps_envoie_maritime = data.get("temps_envoie_maritime", "")
-        cout_envoie_aerienne = data.get("cout_envoie_aérienne", 0)
-        temps_envoie_aérienne = data.get("temps_envoie_aérienne", "")
-        update_commande = Commande.query.filter_by(commande_id=commande_id).first()
+        if not isinstance(data, dict):
+            return {
+                "status": "error",
+                "message": "Les données doivent être un objet JSON."
+            }, 400
+
+        commande_id = data.get("commande_id")
+
+        if not isinstance(commande_id, str) or not commande_id.strip():
+            return {
+                "status": "error",
+                "message": "commande_id est obligatoire"
+            }, 400
+
+        update_commande = Commande.query.filter_by(
+            commande_id=commande_id.strip()
+        ).first()
+
         if not update_commande:
             return {
                 "status": "error",
                 "message": "Commande introuvable"
             }, 404
-        update_commande.statut = statut
-        update_commande.details = details
-        update_commande.customer_review = customer_review
-        update_commande.cout_envoie_maritime = float(cout_envoie_maritime or 0)
-        update_commande.cout_envoie_aérienne = float(cout_envoie_aerienne or 0)
-        update_commande.temps_envoie_maritime = str(temps_envoie_maritime or "").strip()
-        update_commande.temps_envoie_aérienne = str(temps_envoie_aérienne or "").strip()
+
+        def contient_information(value):
+            if value is None:
+                return False
+
+            if isinstance(value, str):
+                return bool(value.strip())
+
+            return True
+
+        # Préparer les changements avant de modifier la commande.
+        changements = {}
+
+        champs_texte = [
+            "statut",
+            "details",
+            "customer_review",
+            "temps_envoie_maritime",
+            "temps_envoie_aérienne",
+        ]
+
+        for champ in champs_texte:
+            valeur = data.get(champ)
+
+            if not contient_information(valeur):
+                continue
+
+            if not isinstance(valeur, str):
+                return {
+                    "status": "error",
+                    "message": f"Le champ {champ} doit contenir du texte."
+                }, 400
+
+            changements[champ] = valeur.strip()
+
+        champs_montant = [
+            "cout_envoie_maritime",
+            "cout_envoie_aérienne",
+        ]
+
+        for champ in champs_montant:
+            valeur = data.get(champ)
+
+            if not contient_information(valeur):
+                continue
+
+            try:
+                if isinstance(valeur, bool):
+                    raise ValueError()
+
+                montant = float(valeur)
+
+                # Refuser les montants négatifs, NaN et infinis.
+                if not (0 <= montant < float("inf")):
+                    raise ValueError()
+
+                changements[champ] = montant
+
+            except (TypeError, ValueError, OverflowError):
+                return {
+                    "status": "error",
+                    "message": (
+                        f"Le champ {champ} doit être un montant "
+                        "valide supérieur ou égal à zéro."
+                    )
+                }, 400
+
+        # Écarter également les valeurs identiques aux anciennes.
+        changements = {
+            champ: valeur
+            for champ, valeur in changements.items()
+            if getattr(update_commande, champ) != valeur
+        }
+
+        if not changements:
+            return {
+                "status": "success",
+                "message": "Aucune modification à enregistrer.",
+                "commande": {
+                    "commande_id": update_commande.commande_id,
+                    "statut": update_commande.statut
+                }
+            }, 200
+
+        for champ, valeur in changements.items():
+            setattr(update_commande, champ, valeur)
+
         update_commande.view = "1"
         update_commande.updated_date = datetime.datetime.now()
+
         db.session.commit()
+
         send_push_notification(
             user_uid=update_commande.client_id,
             user_type="user",
@@ -492,26 +583,33 @@ def UpdateCommande():
                 "url": "https://founa.ci/orders"
             }
         )
+
         log_response = CreateCommandeStatusLog({
             "commande_id": update_commande.commande_id,
             "statut": update_commande.statut,
             "teller_id": update_commande.teller_id
         })
+
         if isinstance(log_response, tuple):
             log_data, log_status = log_response
         else:
             log_data = log_response
             log_status = 200
+
         if log_status >= 400:
             return {
                 "status": "error",
-                "message": "Commande mise à jour, mais erreur lors de la création du log.",
+                "message": (
+                    "Commande mise à jour, mais erreur "
+                    "lors de la création du log."
+                ),
                 "commande": {
                     "commande_id": update_commande.commande_id,
                     "statut": update_commande.statut
                 },
                 "commande_status_log": log_data
             }, 500
+
         return {
             "status": "success",
             "message": "Commande mise à jour",
@@ -520,16 +618,26 @@ def UpdateCommande():
                 "statut": update_commande.statut,
                 "details": update_commande.details,
                 "customer_review": update_commande.customer_review,
-                "cout_envoie_maritime": update_commande.cout_envoie_maritime,
-                "cout_envoie_aérienne": update_commande.cout_envoie_aérienne,
-                "temps_envoie_maritime": update_commande.temps_envoie_maritime,
-                "temps_envoie_aérienne": update_commande.temps_envoie_aérienne,
+                "cout_envoie_maritime": (
+                    update_commande.cout_envoie_maritime
+                ),
+                "cout_envoie_aérienne": (
+                    update_commande.cout_envoie_aérienne
+                ),
+                "temps_envoie_maritime": (
+                    update_commande.temps_envoie_maritime
+                ),
+                "temps_envoie_aérienne": (
+                    update_commande.temps_envoie_aérienne
+                ),
                 "view": update_commande.view
             },
             "commande_status_log": log_data
         }, 200
+
     except Exception as e:
         db.session.rollback()
+
         return {
             "status": "error",
             "message": str(e)

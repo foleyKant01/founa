@@ -45,6 +45,7 @@ import ProtectedRoutePartnerPub from "../components/routes/ProtectedRoutePartner
 import HomePartnerPub from "../pages/partnerpub/homePartnerPub";
 import { trackPageView } from "../utils/analytics";
 import SingleClientPage from "../pages/teller/singleClientPage";
+import ReadSingleOrder from "../pages/teller/readSingleOrder";
 
 
 const AppRoutes = () => {
@@ -164,6 +165,14 @@ const AppRoutes = () => {
             element={
               <ProtectedRouteTeller>
                 <OrderTellerPage />
+              </ProtectedRouteTeller>
+            }
+          />
+          <Route
+            path="/teller/readsingleorder/:commande_id"
+            element={
+              <ProtectedRouteTeller>
+                <ReadSingleOrder />
               </ProtectedRouteTeller>
             }
           />

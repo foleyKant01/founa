@@ -728,19 +728,19 @@ const OrderTellerPage: React.FC = () => {
                           {/* COMMANDE */}
 
                           <td>
-
-                            <div className="commande-id">
-
-                              <span>
-                                #{cmd.commande_id}
-                              </span>
-
-                              <small>
-                                Commande
-                              </small>
-
-                            </div>
-
+                            <Link
+                              to={`/teller/readsingleorder/${encodeURIComponent(cmd.commande_id)}`}
+                              className="commande-id"
+                              onClick={(event) => event.stopPropagation()}
+                              style={{
+                                color: "#00A4A6",
+                                textDecoration: "none",
+                                cursor: "pointer",
+                              }}
+                            >
+                              <span>#{cmd.commande_id}</span>
+                              <small>Commande</small>
+                            </Link>
                           </td>
 
                           {/* CLIENT */}
