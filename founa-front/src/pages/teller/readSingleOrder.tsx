@@ -23,6 +23,7 @@ interface Commande {
   cout_envoie_aérienne: Amount;
   temps_envoie_aérienne: string | null;
   view: string;
+  payment_date: string | null;
   created_date: string | null;
   updated_date: string | null;
 }
